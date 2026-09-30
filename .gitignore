@@ -39,3 +39,4 @@ build/
 ### Application runtime ###
 config.json
 logs/
+out/
