@@ -322,6 +322,7 @@ public class Main extends JFrame implements WindowListener, NativeMouseInputList
             }
         });
 
+        // 设置"版本选择"下拉框的位置与尺寸
         jcb_type.setBounds(100, 170, 150, 30);
 
         // 将所有组件添加到面板
@@ -494,11 +495,21 @@ public class Main extends JFrame implements WindowListener, NativeMouseInputList
 
     // ======================== 键盘事件处理 ========================
 
+    /**
+     * 全局键盘按下事件处理（当前未使用，预留接口）。
+     *
+     * @param nativeEvent 键盘事件
+     */
     @Override
     public void nativeKeyPressed(NativeKeyEvent nativeEvent) {
         // 预留键盘事件处理（当前未使用）
     }
 
+    /**
+     * 全局键盘释放事件处理（当前未使用，预留接口）。
+     *
+     * @param nativeEvent 键盘事件
+     */
     @Override
     public void nativeKeyReleased(NativeKeyEvent nativeEvent) {
         // 预留键盘事件处理（当前未使用）
@@ -527,6 +538,11 @@ public class Main extends JFrame implements WindowListener, NativeMouseInputList
         GlobalScreen.addNativeKeyListener(this);
     }
 
+    /**
+     * 窗口正在关闭时回调。
+     * 由于关闭操作使用 HIDE_ON_CLOSE（点击关闭按钮只会隐藏窗口到托盘），
+     * 此方法通常不会被触发，仅打印调试信息。
+     */
     @Override
     public void windowClosing(WindowEvent e) {
         System.out.println("windowClosing");
@@ -547,18 +563,22 @@ public class Main extends JFrame implements WindowListener, NativeMouseInputList
         System.exit(0);
     }
 
+    /** 窗口最小化时回调（无需处理） */
     @Override
     public void windowIconified(WindowEvent e) {
     }
 
+    /** 窗口从最小化恢复时回调（无需处理） */
     @Override
     public void windowDeiconified(WindowEvent e) {
     }
 
+    /** 窗口获得焦点时回调（无需处理） */
     @Override
     public void windowActivated(WindowEvent e) {
     }
 
+    /** 窗口失去焦点时回调（无需处理） */
     @Override
     public void windowDeactivated(WindowEvent e) {
     }

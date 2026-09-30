@@ -28,7 +28,7 @@ public class Press extends Thread {
 
     private static final Logger logger = LogManager.getLogger(Press.class);
 
-    /** Java Robot 实例，用于模拟鼠标移动 */
+    /** Java Robot 实例，用于模拟鼠标移动（在 run() 中初始化） */
     private Robot robot;
 
     /** 线程停止标志，volatile 确保跨线程可见性 */
@@ -44,7 +44,8 @@ public class Press extends Thread {
     private int yCurent = 1080 / 2;
 
     /**
-     * 停止压枪宏线程
+     * 停止压枪宏线程。
+     * 设置 isStop 标志，移动循环检测到后退出（进行中的单步移动会完整执行）。
      */
     public void stopMacro() {
         isStop = true;
@@ -83,6 +84,11 @@ public class Press extends Thread {
         this.offsetList = oList;
     }
 
+    /**
+     * 压枪主循环。
+     * 反复沿绝对坐标序列移动鼠标并按各点的 delay 停顿，路径走完后从头开始，
+     * 形成持续向下拉枪口补偿后坐力的效果，直到 isStop 被置位。
+     */
     @Override
     public synchronized void run() {
         logger.info("----------------Press Start------------------");
@@ -95,6 +101,7 @@ public class Press extends Thread {
         // 循环遍历坐标序列，直到收到停止信号
         while (!isStop) {
             for (Offset offset : offsetList) {
+                // 每步移动前检查停止信号，收到后立即跳出
                 if (isStop) break;
                 logger.debug("当前坐标={},{}", offset.getX(), offset.getY());
                 robot.mouseMove(offset.getX(), offset.getY());

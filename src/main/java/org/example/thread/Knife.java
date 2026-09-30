@@ -35,13 +35,19 @@ public class Knife extends Macro {
         super();
     }
 
+    /**
+     * 宏主循环。
+     * 循环交替执行"近战挥刀"与"射击"两个动作，直到 isStop 被置位；
+     * 停止信号在每轮循环结束后生效。近战始终模拟鼠标右键（BUTTON3），
+     * 射击动作 SIDE 模式模拟鼠标左键、LEFT 模式模拟键盘 K 键。
+     */
     @Override
     public synchronized void run() {
         logger.info("-------------------炼狱快刀-K-------------------");
         if (mouseType == MouseType.SIDE) {
             // 侧键模式：近战用右键，射击用左键
             while (!isStop) {
-                // --- 近战攻击（右键按下-释放） ---
+                // --- 近战攻击（右键按下 9~11ms 后释放，再等待 279~281ms 完成挥刀） ---
                 down = rGenerator.nextInt(9, 11);
                 robot.mousePress(InputEvent.BUTTON3_DOWN_MASK);
                 safeDelay(down);
@@ -49,7 +55,7 @@ public class Knife extends Macro {
                 robot.mouseRelease(InputEvent.BUTTON3_DOWN_MASK);
                 safeDelay(up);
 
-                // --- 射击（左键按下-释放） ---
+                // --- 射击（左键按下 9~11ms 后释放，再等待 9~11ms 进入下一轮） ---
                 down = rGenerator.nextInt(9, 11);
                 robot.mousePress(InputEvent.BUTTON1_DOWN_MASK);
                 safeDelay(down);
@@ -60,7 +66,7 @@ public class Knife extends Macro {
         } else {
             // 左键模式：近战用右键，射击用 K 键
             while (!isStop) {
-                // --- 近战攻击（右键按下-释放） ---
+                // --- 近战攻击（右键按下 9~11ms 后释放，再等待 279~281ms 完成挥刀） ---
                 down = rGenerator.nextInt(9, 11);
                 robot.mousePress(InputEvent.BUTTON3_DOWN_MASK);
                 safeDelay(down);
@@ -68,7 +74,7 @@ public class Knife extends Macro {
                 robot.mouseRelease(InputEvent.BUTTON3_DOWN_MASK);
                 safeDelay(up);
 
-                // --- 射击（K 键按下-释放） ---
+                // --- 射击（K 键按下 9~11ms 后释放，再等待 9~11ms 进入下一轮） ---
                 down = rGenerator.nextInt(9, 11);
                 robot.keyPress(KeyEvent.VK_K);
                 safeDelay(down);

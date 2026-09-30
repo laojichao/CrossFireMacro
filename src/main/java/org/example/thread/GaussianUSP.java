@@ -42,6 +42,8 @@ public class GaussianUSP extends Macro implements Parameter {
     /**
      * 动态调整高斯分布参数。
      * 根据输入范围自动计算均值和标准差：mean = (start + end) / 2，stddev = (end - mean) / 3
+     * 与炼狱模式不同，本类按下时长由 leftMean 驱动，
+     * 因此 p*（按下阶段）映射到 left*，r*（释放阶段）映射到 right*。
      *
      * @param pStart 按下阶段延迟范围起始值
      * @param pEnd   按下阶段延迟范围结束值
@@ -56,6 +58,12 @@ public class GaussianUSP extends Macro implements Parameter {
         this.rightStdDev = (rEnd - rightMean) / 3;
     }
 
+    /**
+     * 宏主循环。
+     * 与炼狱模式不同，每轮循环先抽取本次按下/释放的高斯随机延迟，
+     * 再执行"按下 → 延迟 → 释放 → 延迟"，直到 isStop 被置位；
+     * 停止信号在每轮循环结束后生效。SIDE 模式模拟鼠标左键，LEFT 模式模拟键盘 K 键。
+     */
     @Override
     public void run() {
         logger.info("----------------高斯USP--------------------");
@@ -74,10 +82,13 @@ public class GaussianUSP extends Macro implements Parameter {
         } else {
             // 左键模式：模拟键盘 K 键快速连按
             while (!isStop) {
+                // 先抽取按下/释放两个阶段的高斯随机延迟
                 down = (int) rGenerator.nextGaussian(leftMean, leftStdDev);
                 up = (int) rGenerator.nextGaussian(rightMean, rightStdDev);
+                // 按下 K 键（模拟开火）
                 robot.keyPress(KeyEvent.VK_K);
                 safeDelay(down);
+                // 释放 K 键
                 robot.keyRelease(KeyEvent.VK_K);
                 safeDelay(up);
             }

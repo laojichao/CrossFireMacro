@@ -36,30 +36,65 @@ public class Offset {
         this.delay = delay;
     }
 
+    /**
+     * 获取水平方向偏移量
+     *
+     * @return 水平偏移量（像素）
+     */
     public int getX() {
         return x;
     }
 
+    /**
+     * 设置水平方向偏移量
+     *
+     * @param x 水平偏移量（像素）
+     */
     public void setX(int x) {
         this.x = x;
     }
 
+    /**
+     * 获取垂直方向偏移量
+     *
+     * @return 垂直偏移量（像素，正值向下）
+     */
     public int getY() {
         return y;
     }
 
+    /**
+     * 设置垂直方向偏移量
+     *
+     * @param y 垂直偏移量（像素，正值向下）
+     */
     public void setY(int y) {
         this.y = y;
     }
 
+    /**
+     * 获取移动后的等待延迟
+     *
+     * @return 延迟时间（毫秒）
+     */
     public int getDelay() {
         return delay;
     }
 
+    /**
+     * 设置移动后的等待延迟
+     *
+     * @param delay 延迟时间（毫秒）
+     */
     public void setDelay(int delay) {
         this.delay = delay;
     }
 
+    /**
+     * 返回偏移量的调试字符串表示
+     *
+     * @return 形如 Offset{x=0, y=10, delay=10} 的字符串
+     */
     @Override
     public String toString() {
         return "Offset{" +

@@ -1,60 +1,76 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  CrossFireMacro 项目构建配置
+  基于 Java 8 + Maven，GUI 使用 Swing + FlatLaf，全局输入钩子使用 JNativeHook
+-->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
+    <!-- 项目坐标：组织名 + 构件名 + 版本号 -->
     <groupId>org.example</groupId>
     <artifactId>CrossFireMacro</artifactId>
     <version>1.0-SNAPSHOT</version>
 
     <properties>
+        <!-- 编译目标版本：Java 8 -->
         <maven.compiler.source>8</maven.compiler.source>
         <maven.compiler.target>8</maven.compiler.target>
+        <!-- 源码与资源文件编码 -->
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
 
     <dependencies>
+        <!-- SLF4J 日志门面（预留依赖，当前代码直接使用 Log4j2 API） -->
         <dependency>
             <groupId>org.slf4j</groupId>
             <artifactId>slf4j-api</artifactId>
             <version>2.0.7</version>
         </dependency>
+        <!-- Apache 编解码工具库（预留依赖，当前未使用） -->
         <dependency>
             <groupId>commons-codec</groupId>
             <artifactId>commons-codec</artifactId>
             <version>1.16.0</version>
         </dependency>
+        <!-- Apache Commons Math3：提供 RandomDataGenerator 高斯随机数，用于宏延迟的随机抖动 -->
         <dependency>
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-math3</artifactId>
             <version>3.4.1</version>
         </dependency>
+        <!-- IntelliJ Forms 运行时（旧版 GUI 设计器依赖，当前代码未直接引用） -->
         <dependency>
             <groupId>com.intellij</groupId>
             <artifactId>forms_rt</artifactId>
             <version>7.0.3</version>
         </dependency>
+        <!-- FlatLaf IntelliJ 主题包：提供 17 种 IntelliJ 风格主题 -->
         <dependency>
             <groupId>com.formdev</groupId>
             <artifactId>flatlaf-intellij-themes</artifactId>
             <version>3.0</version>
         </dependency>
+        <!-- FlatLaf 核心库：现代扁平化 Swing 外观 -->
         <dependency>
             <groupId>com.formdev</groupId>
             <artifactId>flatlaf</artifactId>
             <version>3.2.5</version>
         </dependency>
+        <!-- Google Gson：JSON 序列化，用于 config.json 配置持久化 -->
         <dependency>
             <groupId>com.google.code.gson</groupId>
             <artifactId>gson</artifactId>
             <version>2.9.0</version>
         </dependency>
+        <!-- Log4j2 日志实现（log4j-api 由其传递引入） -->
         <dependency>
             <groupId>org.apache.logging.log4j</groupId>
             <artifactId>log4j-core</artifactId>
             <version>2.12.4</version>
         </dependency>
+        <!-- JNativeHook：系统级全局鼠标/键盘钩子，游戏在前台时也能捕获输入事件 -->
         <dependency>
             <groupId>com.github.kwhat</groupId>
             <artifactId>jnativehook</artifactId>

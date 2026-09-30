@@ -43,26 +43,56 @@ public class Config {
         this.themeType = themeType;
     }
 
+    /**
+     * 获取子功能选择索引
+     *
+     * @return 0=USP，1=炼狱快刀
+     */
     public int getSelected() {
         return selected;
     }
 
+    /**
+     * 设置子功能选择索引
+     *
+     * @param selected 0=USP，1=炼狱快刀
+     */
     public void setSelected(int selected) {
         this.selected = selected;
     }
 
+    /**
+     * 获取鼠标触发类型
+     *
+     * @return SIDE=侧键模式，LEFT=左键模式
+     */
     public MouseType getType() {
         return type;
     }
 
+    /**
+     * 设置鼠标触发类型
+     *
+     * @param type SIDE=侧键模式，LEFT=左键模式
+     */
     public void setType(MouseType type) {
         this.type = type;
     }
 
+    /**
+     * 获取当前界面主题类型
+     *
+     * @return FlatLaf 主题枚举值
+     */
     public ThemeType getThemeType() {
         return themeType;
     }
 
+    /**
+     * 设置当前界面主题类型
+     *
+     * @param themeType FlatLaf 主题枚举值
+     */
     public void setThemeType(ThemeType themeType) {
         this.themeType = themeType;
     }

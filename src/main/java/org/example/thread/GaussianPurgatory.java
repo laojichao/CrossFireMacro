@@ -38,6 +38,12 @@ public class GaussianPurgatory extends Macro implements Parameter {
         rightStdDev = 10;
     }
 
+    /**
+     * 宏主循环。
+     * 循环执行"按下 → 随机延迟 → 释放 → 随机延迟"，直到 isStop 被置位；
+     * 停止信号在每轮循环结束后生效，进行中的按下-释放动作会完整执行。
+     * SIDE 模式模拟鼠标左键，LEFT 模式模拟键盘 K 键。
+     */
     @Override
     public synchronized void run() {
         logger.info("-------------------炼狱--------------------");
@@ -60,11 +66,15 @@ public class GaussianPurgatory extends Macro implements Parameter {
             // 左键模式：模拟键盘 K 键（需游戏内改开火键为 K）
             logger.info("-------------------左键炼狱--------------------");
             while (!isStop) {
+                // 按下 K 键（模拟开火）
                 robot.keyPress(KeyEvent.VK_K);
+                // 按下阶段延迟（高斯随机，模拟扣扳机时长）
                 down = (int) rGenerator.nextGaussian(rightMean, rightStdDev);
                 safeDelay(down);
 
+                // 释放 K 键
                 robot.keyRelease(KeyEvent.VK_K);
+                // 释放阶段延迟（高斯随机，模拟松扳机时长）
                 up = (int) rGenerator.nextGaussian(leftMean, leftStdDev);
                 safeDelay(up);
             }

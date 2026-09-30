@@ -16,7 +16,8 @@ import java.awt.*;
  * - isStop 标志：线程安全的停止信号（volatile 保证跨线程可见性）
  * - mouseType：当前鼠标触发模式（侧键/左键）
  *
- * 子类通过重写 run() 方法实现具体的宏逻辑。
+ * 生命周期：Main 在触发键按下时创建宏实例并调用 start()，run() 由子类实现；
+ * 触发键释放（或总开关关闭）时调用 stopMacro()，循环检测到 isStop 后退出。
  *
  * @author lao
  * @since 2024/1/12
