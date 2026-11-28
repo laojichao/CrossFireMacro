@@ -2,6 +2,7 @@ package org.example;
 
 import com.formdev.flatlaf.FlatIntelliJLaf;
 import com.formdev.flatlaf.FlatLaf;
+import com.formdev.flatlaf.util.ColorFunctions;
 import com.formdev.flatlaf.intellijthemes.FlatArcDarkIJTheme;
 import com.formdev.flatlaf.intellijthemes.FlatDraculaIJTheme;
 import com.formdev.flatlaf.intellijthemes.materialthemeuilite.*;
@@ -26,6 +27,8 @@ import org.example.util.GsonUtils;
 
 import java.util.List;
 import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.border.TitledBorder;
 import java.awt.*;
 import java.awt.event.WindowEvent;
 import java.awt.event.WindowListener;
@@ -34,6 +37,13 @@ import java.io.IOException;
 import java.net.URI;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+import static javax.swing.BorderFactory.createCompoundBorder;
+import static javax.swing.BorderFactory.createEmptyBorder;
+import static javax.swing.BorderFactory.createLineBorder;
+import static javax.swing.BorderFactory.createTitledBorder;
 
 /**
  * 应用程序主窗口类。
@@ -49,6 +59,13 @@ import java.util.Arrays;
  * 配置持久化：用户设置保存到 config.json 文件，启动时自动加载。
  * 系统托盘：窗口关闭后最小化到系统托盘，支持双击恢复。
  *
+ * UI 重构说明：
+ * - 布局从绝对定位（null layout + setBounds）迁移到 GridBagLayout，
+ *   组件随 DPI 缩放和字体度量自动排列，窗口尺寸由 pack() 根据内容自适应。
+ * - 所有颜色改用 FlatLaf 主题感知色键（Actions.Red / Actions.Green 等），
+ *   17 种主题切换时状态色自动跟随明暗风格，不再硬编码 RGB。
+ * - 主题菜单改为单选按钮组，当前主题带选中标记。
+ *
  * @author lao
  * @since 2023/10/16
  */
@@ -57,11 +74,14 @@ public class Main extends JFrame implements WindowListener, NativeMouseInputList
 
     private static final Logger logger = LogManager.getLogger(Main.class);
 
-    /** 主面板容器 */
-    private JPanel jPanel;
-
     /** 运行状态显示标签（静态，供静态方法 updateResult 访问） */
     static JLabel jl_state;
+
+    /** 状态圆点指示器（静态，与状态标签同步变色） */
+    static JComponent stateDot;
+
+    /** 运行状态卡片容器（静态，切换状态色描边） */
+    static JComponent stateCard;
 
     /** 窗口标题 */
     private final static String title = "行囊助手";
@@ -93,27 +113,25 @@ public class Main extends JFrame implements WindowListener, NativeMouseInputList
     /** 压枪宏线程实例 */
     private Press pressThread = null;
 
-    /** 窗口高度（像素） */
-    private int height = 350;
-
-    /** 窗口宽度（像素） */
-    private int width = 300;
-
     /** 当前鼠标触发模式（默认侧键模式） */
     private MouseType mouseType = MouseType.SIDE;
 
     /** 当前子功能选择（0=USP，1=快刀） */
     private int select = 0;
 
+    /** 主题菜单单选按钮组：键为 ThemeType，值为对应菜单项，用于切换时同步选中标记 */
+    private final Map<ThemeType, JRadioButtonMenuItem> themeMenuItems = new LinkedHashMap<>();
+
     /**
      * 主窗口构造方法。
      * 按顺序完成以下初始化：
      * 1. 设置 jnativehook 事件调度器为 Swing 安全线程
-     * 2. 配置窗口属性（图标、大小、布局、关闭行为）
+     * 2. 配置窗口属性（图标、布局、关闭行为）
      * 3. 初始化菜单栏（主题切换、关于信息）
      * 4. 创建系统托盘图标
-     * 5. 初始化功能面板（下拉选择框、状态标签等）
+     * 5. 初始化功能面板（下拉选择框、状态卡片等）
      * 6. 加载压枪偏移量数据
+     * 7. pack() 按内容自适应窗口尺寸并居中
      *
      * @param title 窗口标题
      */
@@ -123,12 +141,9 @@ public class Main extends JFrame implements WindowListener, NativeMouseInputList
         // 设置窗口图标
         Image image = Toolkit.getDefaultToolkit().getImage(getClass().getResource("/crossfire.png"));
         setIconImage(image);
-        this.setSize(width, height);
         this.setTitle(title);
-        this.setLocationRelativeTo(null);       // 窗口居中显示
-        this.setLayout(null);                    // 使用绝对定位布局
-        this.setResizable(false);                // 禁止调整窗口大小
-        this.setVisible(true);
+        this.setLayout(new BorderLayout());
+        this.setResizable(false);
         addWindowListener(this);
         // 点击关闭按钮时隐藏窗口而非退出程序（最小化到托盘）
         setDefaultCloseOperation(WindowConstants.HIDE_ON_CLOSE);
@@ -141,12 +156,15 @@ public class Main extends JFrame implements WindowListener, NativeMouseInputList
         initPanel();
         // 加载压枪偏移量数据
         initValue();
+        // 内容尺寸确定后按内容自适应窗口大小并居中显示
+        pack();
+        this.setLocationRelativeTo(null);
+        this.setVisible(true);
     }
 
     /**
      * 初始化压枪偏移量数据。
      * 当前使用默认的 100 个偏移量（向下移动 10 像素，延迟 10ms）。
-     * 原计划从 JSON 文件加载自定义偏移量（已注释）。
      */
     private void initValue() {
         for (int i = 0; i < 100; i++) {
@@ -157,23 +175,23 @@ public class Main extends JFrame implements WindowListener, NativeMouseInputList
     /**
      * 初始化菜单栏。
      * 包含两个菜单：
-     * - "主题"菜单：列出所有 17 种 FlatLaf IntelliJ 主题供用户切换
+     * - "主题"菜单：单选按钮组列出全部 17 种 FlatLaf 主题，当前主题带选中标记
      * - "关于"菜单：包含使用教程链接、QQ 联系方式、版本号
      */
     private void initMenuBar() {
-        // 创建菜单栏并添加到窗口
         JMenuBar jBar = new JMenuBar();
         this.setJMenuBar(jBar);
 
-        // 创建"主题"菜单，遍历所有主题类型生成菜单项
-        JMenu cmenu = new JMenu("主题");
-        jBar.add(cmenu);
-        ThemeType[] theme = ThemeType.values();
-        Arrays.stream(theme).forEach(t -> {
-            // 显示时去掉 "IJTheme" 和 "Flat" 前缀，简化菜单项文字
-            JMenuItem menuItem = new JMenuItem(t.toString().replace("IJTheme", "").replace("Flat", ""));
-            menuItem.addActionListener(e -> switchTheme(t));
-            cmenu.add(menuItem);
+        // 创建"主题"菜单：单选按钮组保证同一时间只标记一个当前主题
+        JMenu themeMenu = new JMenu("主题");
+        jBar.add(themeMenu);
+        ButtonGroup themeGroup = new ButtonGroup();
+        Arrays.stream(ThemeType.values()).forEach(t -> {
+            JRadioButtonMenuItem item = new JRadioButtonMenuItem(t.getDisplayName());
+            item.addActionListener(e -> switchTheme(t));
+            themeGroup.add(item);
+            themeMenu.add(item);
+            themeMenuItems.put(t, item);
         });
 
         // 创建"关于"菜单
@@ -202,64 +220,190 @@ public class Main extends JFrame implements WindowListener, NativeMouseInputList
     }
 
     /**
+     * 创建状态卡片：圆点指示灯 + 状态文字。
+     * 圆点与文字颜色均使用 FlatLaf 主题感知色键（Actions.Red / Actions.Green），
+     * 任意主题下都能保持足够对比度。
+     * 卡片描边颜色随状态在红/绿之间切换，作为整个界面的视觉重心。
+     *
+     * @return 状态卡片面板
+     */
+    private JComponent createStateCard() {
+        // 圆点指示灯：填充当前状态色
+        JPanel dot = new JPanel() {
+            @Override
+            protected void paintComponent(Graphics g) {
+                super.paintComponent(g);
+                Graphics2D g2 = (Graphics2D) g.create();
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(getForeground());
+                // 圆点直径取面板高度的 60%，居中绘制
+                int d = Math.min(getWidth(), getHeight()) * 6 / 10;
+                int x = (getWidth() - d) / 2;
+                int y = (getHeight() - d) / 2;
+                g2.fillOval(x, y, d, d);
+                g2.dispose();
+            }
+        };
+        dot.setOpaque(false);
+        // 给圆点固定首选尺寸，避免只靠文字高度撑开
+        dot.setPreferredSize(new Dimension(20, 20));
+
+        // 状态文字标签
+        JLabel label = new JLabel("运行状态：已关闭");
+        jl_state = label;
+        stateDot = dot;
+
+        // 卡片容器：水平排列圆点与文字，上下留白形成卡片感
+        JPanel card = new JPanel(new BorderLayout(10, 0));
+        card.add(dot, BorderLayout.WEST);
+        card.add(label, BorderLayout.CENTER);
+        stateCard = card;
+
+        // 初始为关闭状态（红）；边框由 applyStateColor 统一创建
+        applyStateColor(false);
+        return card;
+    }
+
+    /**
+     * 应用状态颜色到状态卡片。
+     * 开启 = 主题感知绿色（Actions.Green），关闭 = 主题感知红色（Actions.Red）。
+     * 部分暗色主题（如 Arc Dark、Solarized Dark）的 Actions.Red 与背景亮度过于接近，
+     * 这里做对比度自适应：亮度差不足时按背景明暗自动提亮或加深状态色。
+     * 卡片描边使用标准 Swing 圆角线边框，颜色随状态切换。
+     *
+     * @param on true=宏已开启（绿），false=宏已关闭（红）
+     */
+    private static void applyStateColor(boolean on) {
+        Color stateColor = UIManager.getColor(on ? "Actions.Green" : "Actions.Red");
+        // UIManager 色键缺失时回退到固定色，保证任何 L&F 下都可见
+        if (stateColor == null) {
+            stateColor = on ? new Color(0x2DA44E) : new Color(0xCF222E);
+        }
+        stateColor = ensureContrast(stateColor);
+        jl_state.setForeground(stateColor);
+        stateDot.setForeground(stateColor);
+        // 圆角描边：标准 Swing 圆角线边框 + 标题边框组合
+        ((JComponent) stateCard).setBorder(createCompoundBorder(
+                createTitledBorder(createLineBorder(stateColor, 1, true), "宏开关"),
+                createEmptyBorder(6, 10, 10, 10)));
+        stateCard.repaint();
+    }
+
+    /**
+     * 保证状态色与面板背景有足够亮度差。
+     * FlatLaf 各主题的 Actions.Red/Green 色值差异较大，个别暗色主题下
+     * 状态色与背景几乎融合。以感知亮度差 60（0-255 尺度）为下限，
+     * 不足时迭代提亮/加深（暗色背景提亮状态色，亮色背景加深），最多 4 次。
+     *
+     * @param color 原始状态色
+     * @return 调整后的状态色
+     */
+    private static Color ensureContrast(Color color) {
+        Color bg = UIManager.getColor("Panel.background");
+        if (bg == null) {
+            return color;
+        }
+        Color adjusted = color;
+        boolean darkBg = FlatLaf.isLafDark();
+        for (int i = 0; i < 4 && Math.abs(luma255(adjusted) - luma255(bg)) < 60; i++) {
+            adjusted = darkBg
+                    ? ColorFunctions.lighten(adjusted, 0.08f)
+                    : ColorFunctions.darken(adjusted, 0.08f);
+        }
+        return adjusted;
+    }
+
+    /**
+     * 计算感知亮度，映射到 0-255 尺度（Rec. 709 加权）。
+     *
+     * @param c 颜色
+     * @return 亮度值 0-255
+     */
+    private static int luma255(Color c) {
+        return (c.getRed() * 299 + c.getGreen() * 587 + c.getBlue() * 114) / 1000;
+    }
+
+    /**
      * 初始化主功能面板。
-     * 创建并布局以下 UI 组件：
-     * - 使用提示标签
-     * - 运行状态标签（红=关闭，绿=开启）
-     * - 风险警告标签
-     * - 互斥说明标签
-     * - "版本选择"下拉框（侧键炼狱 / 左键炼狱）
-     * - "侧键选择"下拉框（USP / 炼狱快刀）
+     * 使用 GridBagLayout 网格布局替代旧的绝对定位：
+     * - 顶部：使用提示（muted 前景色，弱化层级）
+     * - 状态卡片：视觉重心，圆点 + 大号状态文字
+     * - "触发模式" 分组：版本选择 / 侧键选择下拉框
+     * - 底部：风险警告 + 互斥说明
      *
      * 同时从 config.json 加载上次保存的配置，恢复用户设置。
      * 配置文件损坏或字段缺失时回退默认值，保证程序一定能启动。
      */
     private void initPanel() {
-        jPanel = new JPanel();
-        jPanel.setBounds(0, 0, width, height);
-        jPanel.setLayout(null);
-        this.add(jPanel);
+        JPanel jPanel = new JPanel(new GridBagLayout());
+        jPanel.setBorder(new EmptyBorder(14, 16, 14, 16));
+        this.add(jPanel, BorderLayout.CENTER);
 
-        Font font = new Font("Serif", Font.TRUETYPE_FONT, 18);
+        GridBagConstraints gbc = new GridBagConstraints();
+        gbc.gridx = 0;
+        gbc.gridy = 0;
+        gbc.fill = GridBagConstraints.HORIZONTAL;
+        gbc.weightx = 1.0;
+        gbc.insets = new Insets(0, 0, 12, 0);
 
-        // 使用提示
-        JLabel jl_tips = new JLabel("<html>鼠标滚轮按下开启或关闭<br>侧键炼狱和USP(左键炼狱)</html>");
-        jl_tips.setFont(font);
-        jl_tips.setBounds(10, 10, 300, 60);
+        // ---- 使用提示：弱化的说明文字，紧贴顶部 ----
+        JLabel jl_tips = new JLabel("滚轮按下：开启/关闭宏　·　配置自动保存");
+        jl_tips.setForeground(UIManager.getColor("Label.disabledForeground"));
+        jPanel.add(jl_tips, gbc);
 
-        // 运行状态（默认红色"已关闭"）
-        jl_state = new JLabel("运行状态：已关闭");
-        jl_state.setFont(font);
-        jl_state.setForeground(Color.RED);
-        jl_state.setBounds(10, 70, 300, 30);
+        // ---- 状态卡片：视觉重心 ----
+        gbc.gridy = 1;
+        gbc.insets = new Insets(0, 0, 12, 0);
+        jPanel.add(createStateCard(), gbc);
 
-        // 风险警告
-        JLabel jl_warm = new JLabel("鼠标宏有风险，使用请谨慎");
-        jl_warm.setForeground(Color.cyan);
-        jl_warm.setFont(font);
-        jl_warm.setBounds(10, 100, 300, 30);
+        // ---- 触发模式分组：两个下拉框 ----
+        JPanel modePanel = new JPanel(new GridBagLayout());
+        GridBagConstraints mgbc = new GridBagConstraints();
+        mgbc.gridx = 0;
+        mgbc.fill = GridBagConstraints.HORIZONTAL;
+        mgbc.insets = new Insets(4, 0, 4, 8);
+        modePanel.setOpaque(false);
 
-        // 互斥说明
-        JLabel jl_select = new JLabel("侧键和左键炼狱不共存，只生效一个");
-        jl_select.setFont(font);
-        jl_select.setBounds(10, 130, 300, 30);
+        JLabel jl_type = new JLabel("炼狱触发:");
+        modePanel.add(jl_type, mgbc);
+        JComboBox<String> jcb_type = new JComboBox<>();
+        jcb_type.addItem("侧键（BUTTON5）");
+        jcb_type.addItem("左键（改开火键 K）");
+        mgbc.gridx = 1;
+        mgbc.weightx = 1.0;
+        mgbc.insets = new Insets(4, 0, 4, 0);
+        modePanel.add(jcb_type, mgbc);
 
-        // "版本选择"下拉框
-        JLabel jl_type = new JLabel("版本选择:");
-        jl_type.setFont(font);
-        jl_type.setBounds(10, 170, 100, 30);
-        JComboBox jcb_type = new JComboBox();
-        jcb_type.addItem("侧键炼狱");
-        jcb_type.addItem("左键炼狱(改开火键K)");
-
-        // "侧键选择"下拉框
-        JLabel jl_select_type = new JLabel("侧键选择:");
-        jl_select_type.setFont(font);
-        jl_select_type.setBounds(10, 210, 100, 30);
-        JComboBox jcb_select_type = new JComboBox();
-        jcb_select_type.addItem("USP");
+        JLabel jl_select_type = new JLabel("侧键功能:");
+        mgbc.gridx = 0;
+        mgbc.weightx = 0.0;
+        mgbc.insets = new Insets(4, 0, 4, 8);
+        modePanel.add(jl_select_type, mgbc);
+        JComboBox<String> jcb_select_type = new JComboBox<>();
+        jcb_select_type.addItem("USP 快速射击");
         jcb_select_type.addItem("炼狱快刀");
-        jcb_select_type.setBounds(100, 210, 150, 30);
+        mgbc.gridx = 1;
+        mgbc.weightx = 1.0;
+        mgbc.insets = new Insets(4, 0, 4, 0);
+        modePanel.add(jcb_select_type, mgbc);
+
+        // 分组面板加标题边框，替代旧的裸标签
+        modePanel.setBorder(new TitledBorder("触发设置"));
+        gbc.gridy = 2;
+        jPanel.add(modePanel, gbc);
+
+        // ---- 底部提示区：风险警告 + 互斥说明，弱化色 ----
+        JPanel noticePanel = new JPanel(new GridLayout(2, 1, 0, 2));
+        noticePanel.setOpaque(false);
+        JLabel jl_warm = new JLabel("鼠标宏有风险，使用请谨慎");
+        jl_warm.setForeground(UIManager.getColor("Actions.Yellow"));
+        JLabel jl_select = new JLabel("侧键和左键炼狱不共存，只生效一个");
+        jl_select.setForeground(UIManager.getColor("Label.disabledForeground"));
+        noticePanel.add(jl_warm);
+        noticePanel.add(jl_select);
+        gbc.gridy = 3;
+        gbc.insets = new Insets(8, 0, 0, 0);
+        jPanel.add(noticePanel, gbc);
 
         // 从配置文件加载上次的设置
         File file = new File(fileName);
@@ -296,8 +440,10 @@ public class Main extends JFrame implements WindowListener, NativeMouseInputList
             jcb_select_type.setSelectedIndex(0);
             switchTheme(configBean.getThemeType());
         }
+        // 主题菜单选中标记与恢复的主题同步
+        syncThemeMenuSelection(configBean.getThemeType());
 
-        // "版本选择"下拉框事件：切换鼠标触发模式并保存配置
+        // "炼狱触发"下拉框事件：切换鼠标触发模式并保存配置
         jcb_type.addActionListener(e -> {
             int type = jcb_type.getSelectedIndex();
             mouseType = type == 0 ? MouseType.SIDE : MouseType.LEFT;
@@ -310,7 +456,7 @@ public class Main extends JFrame implements WindowListener, NativeMouseInputList
             }
         });
 
-        // "侧键选择"下拉框事件：切换子功能并保存配置
+        // "侧键功能"下拉框事件：切换子功能并保存配置
         jcb_select_type.addActionListener(e -> {
             select = jcb_select_type.getSelectedIndex();
             configBean.setSelected(select);
@@ -321,19 +467,19 @@ public class Main extends JFrame implements WindowListener, NativeMouseInputList
                 logger.error("保存配置失败: " + fileName, ex);
             }
         });
+    }
 
-        // 设置"版本选择"下拉框的位置与尺寸
-        jcb_type.setBounds(100, 170, 150, 30);
-
-        // 将所有组件添加到面板
-        jPanel.add(jl_tips);
-        jPanel.add(jl_state);
-        jPanel.add(jl_warm);
-        jPanel.add(jl_select);
-        jPanel.add(jl_type);
-        jPanel.add(jcb_type);
-        jPanel.add(jl_select_type);
-        jPanel.add(jcb_select_type);
+    /**
+     * 同步主题菜单的选中标记到指定主题。
+     * 启动恢复配置和手动切换主题时都会调用，保证菜单勾选状态一致。
+     *
+     * @param theme 当前生效的主题
+     */
+    private void syncThemeMenuSelection(ThemeType theme) {
+        JRadioButtonMenuItem item = themeMenuItems.get(theme);
+        if (item != null) {
+            item.setSelected(true);
+        }
     }
 
     /**
@@ -373,20 +519,17 @@ public class Main extends JFrame implements WindowListener, NativeMouseInputList
                 // 侧键4按下：根据选择启动 USP 或快刀宏
                 if (select == 0 && uspThread == null) {
                     // USP 模式
-                    System.out.println("USP");
                     uspThread = new GaussianUSP();
                     uspThread.setMouseType(mouseType);
                     uspThread.start();
                 } else if (select == 1 && knifeThread == null) {
                     // 快刀模式
-                    System.out.println("快刀");
                     knifeThread = new Knife();
                     knifeThread.setMouseType(mouseType);
                     knifeThread.start();
                 }
             } else if (mouseType == MouseType.SIDE && e.getButton() == NativeMouseEvent.BUTTON5 && pThread == null) {
                 // 侧键模式 + 侧键5按下：启动炼狱宏
-                System.out.println("侧键");
                 pThread = new GaussianPurgatory();
                 pThread.setMouseType(mouseType);
                 pThread.start();
@@ -399,13 +542,11 @@ public class Main extends JFrame implements WindowListener, NativeMouseInputList
         if (e.getButton() == NativeMouseEvent.BUTTON3 && !isKnifeRunning()) {
             enable = !enable;
             if (enable) {
-                System.out.println("开关已经打开");
-                updateResult("运行状态：已开启");
+                updateResult(true);
             } else {
                 // 关闭开关的同时停掉所有正在运行的宏，保证"已关闭"状态名副其实
                 stopAllMacros();
-                System.out.println("开关已经关闭");
-                updateResult("运行状态：已关闭");
+                updateResult(false);
             }
         }
     }
@@ -586,19 +727,15 @@ public class Main extends JFrame implements WindowListener, NativeMouseInputList
     // ======================== 工具方法 ========================
 
     /**
-     * 更新状态标签的文本和颜色。
-     * - "运行状态：已关闭" → 红色
-     * - 其他（已开启） → 绿色
+     * 更新状态卡片：文字、圆点与描边颜色。
+     * 开启 = 绿色（Actions.Green），关闭 = 红色（Actions.Red），
+     * 颜色均从当前 FlatLaf 主题的 UIManager 读取，自动适配明暗主题。
      *
-     * @param result 状态文本
+     * @param on true=宏已开启，false=宏已关闭
      */
-    private static void updateResult(String result) {
-        if (result.equals("运行状态：已关闭")) {
-            jl_state.setForeground(Color.red);
-        } else {
-            jl_state.setForeground(Color.green);
-        }
-        jl_state.setText(result);
+    private static void updateResult(boolean on) {
+        applyStateColor(on);
+        jl_state.setText(on ? "运行状态：已开启" : "运行状态：已关闭");
     }
 
     /**
@@ -668,7 +805,8 @@ public class Main extends JFrame implements WindowListener, NativeMouseInputList
      * 切换应用程序界面主题。
      * 根据传入的 ThemeType 枚举值调用对应 FlatLaf 主题的 setup() 方法，
      * 然后通过 FlatLaf.updateUI() 刷新所有已打开的窗口。
-     * 同时将选择保存到配置文件（保存失败仅记录日志，不影响主题生效）。
+     * 同时将选择保存到配置文件（保存失败仅记录日志，不影响主题生效），
+     * 并同步主题菜单的选中标记。
      *
      * @param theme 目标主题类型
      */
@@ -677,11 +815,13 @@ public class Main extends JFrame implements WindowListener, NativeMouseInputList
             theme = ThemeType.FlatGitHubIJTheme;
         }
         logger.info("切换主题: " + theme);
-        configBean.setThemeType(theme);
-        try {
-            GsonUtils.write(fileName, configBean);
-        } catch (IOException ex) {
-            logger.error("保存主题配置失败: " + fileName, ex);
+        if (configBean != null) {
+            configBean.setThemeType(theme);
+            try {
+                GsonUtils.write(fileName, configBean);
+            } catch (IOException ex) {
+                logger.error("保存主题配置失败: " + fileName, ex);
+            }
         }
         switch (theme) {
             case FlatArcDarkIJTheme:
@@ -737,6 +877,10 @@ public class Main extends JFrame implements WindowListener, NativeMouseInputList
                 break;
         }
         FlatLaf.updateUI();
+        syncThemeMenuSelection(theme);
+        // 主题切换后重读状态色：Actions.Red/Green 是主题感知色，
+        // 需要在 updateUI 之后重新应用到圆点、文字和卡片描边
+        applyStateColor(enable);
     }
 
     /**

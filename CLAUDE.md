@@ -39,6 +39,7 @@ src/main/java/org/example/
 
 ## 开发注意事项
 - JNativeHook 全局输入钩子需要系统级权限
-- 使用 IntelliJ Forms Runtime 构建 UI
+- UI 使用 GridBagLayout 自适应布局，窗口尺寸由 pack() 按内容确定；不要引入绝对定位（setBounds）
+- 界面颜色必须使用 FlatLaf 主题感知色键（如 Actions.Red/Green、Label.disabledForeground），不要硬编码 RGB；新增状态色需考虑与背景的对比度（参考 Main.ensureContrast）
 - 配置通过 Gson 持久化到本地 JSON 文件
 - commons-math3 提供高斯分布随机数
